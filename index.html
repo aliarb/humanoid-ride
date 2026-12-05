@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>From a Rider's Manual to Riding Like a Pro</title>
+<meta name="description" content="Skill-retaining reinforcement learning for a humanoid on a self-balancing wheel: a manual-based prior, earned authority, identity-initialized depth growth, and certified promotion.">
+<meta property="og:title" content="From a Rider's Manual to Riding Like a Pro">
+<meta property="og:description" content="A humanoid learns to ride a self-balancing wheel from a manual, through supervised practice.">
+<meta property="og:image" content="static/images/fig1.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;500;600;700&family=Noto+Serif:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<link rel="stylesheet" href="static/css/style.css">
+</head>
+<body>
+
+<header class="hero">
+  <h1 class="title">From a Rider's Manual to Riding Like a Pro</h1>
+  <p class="subtitle">Skill-Retaining Reinforcement Learning for a Humanoid on a Self-Balancing Wheel</p>
+  <p class="authors"><a href="#">Aliasghar Arab</a></p>
+  <p class="affil">New York University &nbsp;·&nbsp; The City College of New York</p>
+  <nav class="buttons">
+    <a class="btn disabled" title="Coming soon"><svg viewBox="0 0 24 24"><path d="M6 2h9l5 5v15H6z M14 2v6h6" fill="none" stroke="currentColor" stroke-width="2"/></svg>Paper (soon)</a>
+    <a class="btn" href="#videos"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="currentColor"/></svg>Videos</a>
+    <a class="btn disabled" title="Coming soon"><svg viewBox="0 0 24 24"><path d="M8 6l-6 6 6 6M16 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2"/></svg>Code (soon)</a>
+  </nav>
+</header>
+
+<section class="teaser">
+  <video src="static/videos/polygon_sideways.mp4" autoplay muted loop playsinline></video>
+  <p class="caption">The trained humanoid rides a polygon on a self-balancing wheel in MuJoCo. It never commands the wheel: it leans to move and twists its hips to turn.</p>
+</section>
+
+<main>
+
+<section id="tldr" class="block">
+  <h2>TL;DR</h2>
+  <p>A person learns to ride a one-wheel from a short manual (lean forward to go, twist the hips to turn, don't lean past your stance) and then practices, earning harder maneuvers once the easier ones are safe. We give a humanoid the same path. The manual becomes a hand-coded <b>prior</b>; a <b>residual policy</b> earns more <b>authority</b> over it one tier at a time; the network <b>grows in depth</b> without changing the current policy; and a checkpoint is kept only when <b>fresh episodes certify</b> every earlier skill.</p>
+  <div class="stats">
+    <div><span class="num">0 → 1.00</span><span class="lab">forward turn success, prior alone vs. trained</span></div>
+    <div><span class="num">17% → 91%</span><span class="lab">held-out maze &amp; park success with a navigation layer, no retraining</span></div>
+    <div><span class="num">9 / 10</span><span class="lab">polygons without a fall at a quarter of the pro crouch</span></div>
+  </div>
+</section>
+
+<section id="manual" class="block">
+  <h2>1. The manual: what to do, and what never to do</h2>
+  <p>The manual fixes the <em>sign</em> of each effect but not its timing or size. We translate each rule by hand into one term of a physics prior <span class="m">a_0(z)</span>; the robot does not read text. The <b>do's</b> become sign constraints on the prior; the <b>don'ts</b> are safety rules enforced as hard limits, terminations, or the promotion test. Click a rule to see how it is implemented.</p>
+  <div class="manual">
+    <div class="col">
+      <h3 class="do">Do</h3>
+      <button class="rule" data-impl="Speed servo: a go-to-target law with 1.5 s lookahead, clipped to ±0.4 m/s, realized as lean inside the stance interval.">Lean forward to go, back to brake</button>
+      <button class="rule" data-impl="Heading pulse: a hip-twist pulse of period 0.8 s, amplitude 1 rad, triggered by the heading error, \(u_\psi=\mathrm{clip}(-1.5e)\).">Twist the hips toward the turn</button>
+      <button class="rule" data-impl="Lateral lean of 0.08 s·|u_ψ|·p_t, synchronized to the twist pulse.">Lean into the twist</button>
+      <button class="rule" data-impl="Stop preview from the identified stopping model \(s=|v|T_{\rm lag}+v^2/2a_b\), with \(T_{\rm lag}=0.5\) s.">Brake early; the board answers late</button>
+      <button class="rule" data-impl="Stance controller τ_pd at 100 Hz: crouch, center of mass held over the axle. Never faded.">Knees bent, weight over the wheel</button>
+    </div>
+    <div class="col">
+      <h3 class="dont">Don't (safety)</h3>
+      <button class="rule dont" data-impl="Shield: the lean target is projected onto the stance interval [ℓ_lo, ℓ_hi] after the residual is added (Proposition 1). Try it in the blend explorer below.">Don't lean past your stance</button>
+      <button class="rule dont" data-impl="The servo is clipped to ±0.4 m/s. The residual is not clipped, so this is a soft constraint.">Don't ride faster than you can stop</button>
+      <button class="rule dont" data-impl="Failure predicate F: pitch > 0.75 rad, roll > 0.60 rad, or torso height < 0.45 m ends the episode.">Don't tip over</button>
+      <button class="rule dont" data-impl="Tier constraint: a harder tier starts only after a certified gate passes on fresh episodes of every earlier skill.">Don't try a harder skill before the easier one is safe</button>
+    </div>
+  </div>
+  <div id="impl" class="impl">Click a rule.</div>
+</section>
+
+<section id="method" class="block">
+  <h2>2. Method: Earned-Authority Apprenticeship</h2>
+  <img class="figure" src="static/images/fig2.png" alt="System and training loop">
+  <p class="caption">The system. A navigation layer (top) plans a path and passes a target to a trained rider without changing its weights. The rider blends the manual prior with a residual policy inside a lean band. A frontier coach draws tasks at the edge of competence; a certified gate tests held-out episodes; a pass promotes the tier.</p>
+
+  <h3>2a. Blend explorer: authority, fading, and the shield</h3>
+  <p>The command the plant receives is a blend, <span class="m">v_{\rm cmd} = s_k\,v_{\rm servo} + \beta_v\, g_k\, u_0</span>, with prior weight <span class="m">s_k</span> and residual authority <span class="m">g_k</span> set by the tier. The resulting lean target is then projected onto the stance interval, so <em>no residual can push the lean out of the band</em>. Pick a tier and move the residual.</p>
+  <div class="widget" id="blend">
+    <div class="controls">
+      <div class="tiers" id="tierBtns"></div>
+      <label>Prior speed command <span class="m">v_{\rm servo}</span> <output id="oServo"></output><input id="servo" type="range" min="-0.4" max="0.4" step="0.01" value="0.25"></label>
+      <label>Residual action <span class="m">u_0</span> <output id="oRes"></output><input id="res" type="range" min="-1" max="1" step="0.01" value="0.6"></label>
+      <label>Current speed <span class="m">v</span> <output id="oV"></output><input id="vel" type="range" min="-0.6" max="0.6" step="0.01" value="0"></label>
+    </div>
+    <div class="viz">
+      <svg id="blendBars" viewBox="0 0 420 170"></svg>
+      <svg id="rider" viewBox="0 0 260 200"></svg>
+      <div id="shieldMsg" class="msg"></div>
+    </div>
+  </div>
+  <p class="note">Numbers are the forward-stance values from the paper: <span class="m">\beta_v=0.8</span> m/s, <span class="m">k_\ell=0.28</span> rad·s/m, <span class="m">\ell_{\rm eq}=-0.138</span> rad, interval <span class="m">[-0.21,-0.04]</span> rad. The lean shown is the target before the 0.2 s low-pass filter.</p>
+
+  <h3>2b. Depth that grows without forgetting</h3>
+  <p>The residual is a stack of <span class="m">D_k</span> blocks <span class="m">h \mapsto h + F(h)</span>, each applying Dense–LayerNorm–Swish four times. At promotion we insert blocks whose last Dense layer is zero, so <span class="m">F\equiv 0</span>: the new network computes exactly the old function (Proposition 2), and the next tier starts feasible. Press <b>Promote</b>: the toy network below really runs in your browser.</p>
+  <div class="widget" id="depth">
+    <div class="netrow" id="netRow"></div>
+    <div class="depthctl">
+      <button id="promote" class="act">Promote (insert identity block)</button>
+      <button id="trainStep" class="act ghost">Train one step</button>
+      <button id="resetNet" class="act ghost">Reset</button>
+    </div>
+    <div class="depthout" id="depthOut"></div>
+  </div>
+
+  <h3>2c. The certified gate</h3>
+  <p>A checkpoint is promoted only if, on fresh episodes in every skill × friction cell, the one-sided Clopper–Pearson lower bound on success clears the tier's threshold <span class="m">\sigma_k</span> and the upper bound on falls stays below <span class="m">\phi_k</span>. Because the tests are made at level <span class="m">\delta'=\delta/(2NK|\mathcal C||\mathcal H|)</span>, every kept checkpoint retains every earlier skill with probability at least <span class="m">1-\delta</span> (Propositions 3–4).</p>
+  <div class="widget" id="gate">
+    <div class="controls">
+      <label>Episodes per cell <span class="m">n</span> <output id="oN"></output><input id="gn" type="range" min="10" max="300" step="1" value="100"></label>
+      <label>Successes <span class="m">m</span> <output id="oM"></output><input id="gm" type="range" min="0" max="100" step="1" value="100"></label>
+      <label>Falls <span class="m">\ell_f</span> <output id="oF"></output><input id="gf" type="range" min="0" max="100" step="1" value="0"></label>
+      <label>Threshold <span class="m">\sigma_k</span> <output id="oS"></output><input id="gs" type="range" min="0.5" max="0.99" step="0.01" value="0.85"></label>
+      <label>Test level <span class="m">\delta'</span>
+        <select id="gd"><option value="1.45e-5" selected>1.45·10⁻⁵ (paper: δ=0.05, K=3, 6 skills, 4 frictions, N=24)</option><option value="0.05">0.05 (a single test)</option><option value="0.001">0.001</option></select></label>
+      <div class="presets"><button data-p="100,100,0,0.85">n=100, no failure</button><button data-p="106,106,0,0.90">n=106 certifies σ=0.90</button><button data-p="20,19,0,0.85">20 episodes, 19 successes</button></div>
+    </div>
+    <div class="viz">
+      <svg id="gateBar" viewBox="0 0 420 120"></svg>
+      <div id="gateMsg" class="msg"></div>
+    </div>
+  </div>
+  <p class="note">The point estimate <span class="m">m/n</span> can look perfect while the certified bound is far lower. With 20 episodes a perfect score certifies little, which is why the paper's selection evaluations are not a certificate.</p>
+
+  <h3>2d. The skill ladder</h3>
+  <p>Each tier adds skills; after its gate passes, the residual gets more authority, the prior is faded, and blocks are added. Click a tier.</p>
+  <div class="widget" id="ladder">
+    <div class="ladder" id="ladderRow"></div>
+    <div class="tierinfo" id="tierInfo"></div>
+  </div>
+</section>
+
+<section id="results" class="block">
+  <h2>3. Results</h2>
+  <p class="note">All results are single-seed MuJoCo simulation. The reported riding runs are the fixed special case of the method (<span class="m">g_k\equiv1</span>, <span class="m">s_k\equiv1</span>, fixed two-layer network, point-estimate gates); the retention filter and certified gate are specified but were not run.</p>
+
+  <h3 id="videos">3a. The manual alone is not enough; practice is</h3>
+  <div class="pair">
+    <figure><video src="static/videos/prior_fails.mp4" autoplay muted loop playsinline></video><figcaption>Prior alone, forward stance: no turn completed (success 0.00).</figcaption></figure>
+    <figure><video src="static/videos/polygon.mp4" autoplay muted loop playsinline></video><figcaption>Residual practice on top of the prior: polygon success 1.00.</figcaption></figure>
+  </div>
+
+  <h3>3b. Skills, tier by tier</h3>
+  <div class="tabs" id="skillTabs"></div>
+  <figure class="tabvid"><video id="skillVid" autoplay muted loop playsinline></video><figcaption id="skillCap"></figcaption></figure>
+
+  <h3>3c. Robust across friction</h3>
+  <img class="figure" src="static/images/friction.png" alt="Success across friction scales">
+  <p class="caption">Success on 30 episodes at each friction scale with Wilson 95% intervals. Trained turn success is at least 0.87 and polygon success at least 0.90 in both stances; the forward prior completes no turn and no polygon.</p>
+
+  <h3>3d. From turns to mazes and parks, without retraining</h3>
+  <p>A navigation layer (A* with clearance cost, a speed profile from curvature and braking lag, a carrot on the path, and a footprint filter) feeds targets to the trained rider. Held-out scenes, 20 episodes each.</p>
+  <div class="widget">
+    <div class="tabs small" id="navStance"><button data-s="FF" class="on">Forward stance</button><button data-s="FS">Sideways stance</button></div>
+    <svg id="navChart" viewBox="0 0 640 260"></svg>
+    <div class="legend"><span><i style="background:#bdbdbd"></i>Waypoint mode</span><span><i style="background:#9c4dcc"></i>Layer, frozen rider</span><span><i style="background:#4A148C"></i>Layer, fine-tuned</span></div>
+  </div>
+  <div class="tabs" id="navTabs"></div>
+  <figure class="tabvid"><video id="navVid" autoplay muted loop playsinline></video><figcaption id="navCap"></figcaption></figure>
+
+  <h3>3e. Riding like a pro: earned posture authority</h3>
+  <p>The pro posture (deep crouch, chest low, arms out) cannot simply be handed to the rider. A <b>forced</b> schedule, kept without a test, destroyed the riding skill. An <b>earned</b> schedule with a two-level acceptance test (at the current level and at the basic crouch) kept the fundamentals and a quarter of the pro crouch. Drag through training:</p>
+  <div class="widget" id="posture">
+    <svg id="postureChart" viewBox="0 0 640 230"></svg>
+    <label class="wide">Training step <output id="oStep"></output><input id="pstep" type="range" min="0" max="23" step="1" value="4"></label>
+    <div id="postureMsg" class="msg"></div>
+  </div>
+  <div class="pair">
+    <figure><video src="static/videos/posture_forced.mp4" autoplay muted loop playsinline></video><figcaption>Forced schedule (attempt 1): the rider falls in the full crouch.</figcaption></figure>
+    <figure><video src="static/videos/posture_quarter.mp4" autoplay muted loop playsinline></video><figcaption>Earned schedule: the kept checkpoint rides at a quarter of the pro crouch (9 of 10 polygons, no fall).</figcaption></figure>
+  </div>
+
+  <h3>3f. Removing one manual rule at a time</h3>
+  <div class="trio">
+    <figure><video src="static/videos/no_lean.mp4" autoplay muted loop playsinline></video><figcaption>No lean synced to the twist: sweep success falls to 0.80.</figcaption></figure>
+    <figure><video src="static/videos/stop_then_turn.mp4" autoplay muted loop playsinline></video><figcaption>Forced stop before each heading change: slower (13.5 s).</figcaption></figure>
+    <figure><video src="static/videos/no_prior.mp4" autoplay muted loop playsinline></video><figcaption>No prior: turn success 0.70, slower (17.4 s) and shakier.</figcaption></figure>
+  </div>
+</section>
+
+<section id="limits" class="block">
+  <h2>Limitations</h2>
+  <p>One simulator, one training seed per stance, and no hardware. Soles are welded to the deck. The retention filter and certified gate were not run in the reported riding experiments, and the posture results use the selection episodes of the kept checkpoints. The full ladder (multi-seed, depth growth, ablations of each component) is pre-specified in the paper as future work.</p>
+</section>
+
+<section id="bibtex" class="block">
+  <h2>BibTeX</h2>
+  <div class="bib"><button id="copyBib">Copy</button><pre id="bibText">@article{arab2026rider,
+  title  = {From a Rider's Manual to Riding Like a Pro: Skill-Retaining
+            Reinforcement Learning for a Humanoid on a Self-Balancing Wheel},
+  author = {Arab, Aliasghar},
+  year   = {2026}
+}</pre></div>
+</section>
+
+</main>
+
+<footer>This page is licensed under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. Layout inspired by the Nerfies project page.</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script src="static/js/posture_data.js"></script>
+<script src="static/js/main.js"></script>
+</body>
+</html>
