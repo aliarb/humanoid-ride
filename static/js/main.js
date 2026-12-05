@@ -21,6 +21,7 @@ function tex(s, display = false) {
 }
 function renderMath(root = document) {
   $$(".m", root).forEach(n => { if (!n.dataset.done) { n.innerHTML = tex(n.textContent); n.dataset.done = 1; } });
+  $$(".mm", root).forEach(n => { if (!n.dataset.done) { n.innerHTML = tex(n.textContent, true); n.dataset.done = 1; } });
 }
 function inlineTex(s) { return s.replace(/\\\((.+?)\\\)/g, (_, m) => tex(m)); }
 
@@ -85,7 +86,7 @@ function drawBlend() {
 
   // rider (lean exaggerated x3 for visibility)
   const r = $("#rider"); r.innerHTML = "";
-  const cx = 130, cy = 160, ex = 3;
+  const cx = 150, cy = 170, ex = 3;
   const ang = d => (-d * ex);            // negative lean = forward = tilt to the right on screen
   const wedge = (a1, a2, fill, op) => {
     const L = 120, p = a => [cx + L * Math.sin(a), cy - L * Math.cos(a)];
@@ -93,11 +94,11 @@ function drawBlend() {
     el("path", { d: `M${cx},${cy} L${x1},${y1} A${L},${L} 0 0 ${a2 > a1 ? 1 : 0} ${x2},${y2} Z`, fill, opacity: op }, r);
   };
   wedge(ang(BL.hi), ang(BL.lo), C.ok, 0.16);
-  text(r, 12, 18, "stance interval (allowed lean)", { "font-size": 11, fill: C.ok });
+  text(r, 8, 16, "green: stance interval (allowed lean)", { "font-size": 11, fill: C.ok });
+  if (clipped) text(r, 8, 32, "red dashed: lean the blend requested", { "font-size": 11, fill: C.bad });
   if (clipped) {
     const a = ang(raw), L = 128;
     el("line", { x1: cx, y1: cy, x2: cx + L * Math.sin(a), y2: cy - L * Math.cos(a), stroke: C.bad, "stroke-width": 2, "stroke-dasharray": "5 4" }, r);
-    text(r, cx + (L + 4) * Math.sin(a), cy - (L + 4) * Math.cos(a), "requested", { "font-size": 11, fill: C.bad, "text-anchor": "middle" });
   }
   // wheel + deck
   el("circle", { cx, cy: cy + 18, r: 16, fill: "#333" }, r);
@@ -111,8 +112,10 @@ function drawBlend() {
   el("line", { x1: cx + 14, y1: cy, x2: hip[0], y2: hip[1], stroke: C.dark, "stroke-width": 6, "stroke-linecap": "round" }, r);
   el("line", { x1: hip[0], y1: hip[1], x2: head[0], y2: head[1], stroke: C.dark, "stroke-width": 9, "stroke-linecap": "round" }, r);
   el("circle", { cx: head[0] + 6 * Math.sin(a), cy: head[1] - 6 * Math.cos(a), r: 11, fill: "#fff", stroke: C.dark, "stroke-width": 3 }, r);
-  text(r, 250, 196, "lean ×3 for visibility · forward →", { "font-size": 10, fill: "#777", "text-anchor": "end" });
+  text(r, 292, 226, "lean drawn ×3 · forward →", { "font-size": 10, fill: "#777", "text-anchor": "end" });
 
+  const gdag = t.s * Math.abs(servo) / BL.beta;
+  const binding = BL.beta * t.g < t.s * Math.abs(servo);
   const m = $("#shieldMsg");
   const deg = x => (x * 180 / Math.PI).toFixed(1) + "°";
   if (BL.tier === 0) {
@@ -122,6 +125,7 @@ function drawBlend() {
   } else {
     m.className = "msg ok"; m.innerHTML = `Lean target ${deg(lean)} is inside the stance interval. The residual's share of the command is ${(Math.abs(resid) / (Math.abs(pri) + Math.abs(resid) + 1e-9) * 100).toFixed(0)}%.`;
   }
+  if (BL.tier > 0) m.innerHTML += `<br>${binding ? `<b>Manual binding</b> (Prop. 2): g = ${t.g} &lt; g† = s·|v_servo|/β = ${gdag.toFixed(2)}, so no residual can reverse the direction of the manual's command.` : `<b>Manual not binding</b> (Prop. 2): g = ${t.g} ≥ g† = ${gdag.toFixed(2)}, so a residual can reverse the manual's command here.`}`;
 }
 
 /* ---------- depth growth (a real toy network) ---------- */
@@ -254,22 +258,24 @@ function drawGate() {
   const X = p => 20 + p * 380;
   const axis = (y, label) => {
     el("line", { x1: X(0), y1: y, x2: X(1), y2: y, stroke: "#ccc", "stroke-width": 8, "stroke-linecap": "round" }, svg);
-    text(svg, X(0), y - 10, label, { "font-size": 12 });
-    [0, 0.5, 1].forEach(t => text(svg, X(t), y + 20, t.toFixed(1), { "font-size": 10, fill: "#888", "text-anchor": "middle" }));
+    text(svg, X(0), y - 16, label, { "font-size": 12 });
+    [0, 0.5, 1].forEach(t => text(svg, X(t), y + 20, t.toFixed(1), { "font-size": 10, fill: "#888", "text-anchor": t === 0 ? "start" : t === 1 ? "end" : "middle" }));
   };
   axis(30, "success: certified range [lower bound, 1]");
   el("line", { x1: X(lo), y1: 30, x2: X(1), y2: 30, stroke: lo >= s ? C.ok : C.bad, "stroke-width": 8, "stroke-linecap": "round" }, svg);
-  el("line", { x1: X(s), y1: 18, x2: X(s), y2: 42, stroke: "#000", "stroke-width": 2 }, svg);
-  text(svg, X(s), 14, "σ", { "font-size": 12, "text-anchor": "middle" });
+  el("line", { x1: X(s), y1: 22, x2: X(s), y2: 38, stroke: "#000", "stroke-width": 2 }, svg);
+  text(svg, X(s) + 6, 54, "σ", { "font-size": 12 });
   el("circle", { cx: X(m / n), cy: 30, r: 5, fill: "#fff", stroke: "#000" }, svg);
   axis(88, "falls: certified range [0, upper bound]");
   el("line", { x1: X(0), y1: 88, x2: X(up), y2: 88, stroke: up <= PHI ? C.ok : C.bad, "stroke-width": 8, "stroke-linecap": "round" }, svg);
-  el("line", { x1: X(PHI), y1: 76, x2: X(PHI), y2: 100, stroke: "#000", "stroke-width": 2 }, svg);
-  text(svg, X(PHI) + 4, 74, "φ = 0.10", { "font-size": 11 });
+  el("line", { x1: X(PHI), y1: 80, x2: X(PHI), y2: 96, stroke: "#000", "stroke-width": 2 }, svg);
+  text(svg, X(PHI) + 6, 112, "φ = 0.10", { "font-size": 11 });
   const pass = lo >= s && up <= PHI;
+  const nstar = Math.ceil(Math.log(1 / d) / Math.min(Math.log(1 / s), -Math.log(1 - PHI)));
+  const eps = Math.sqrt(Math.log(1 / d) / (2 * n));
   const msg = $("#gateMsg");
   msg.className = "msg " + (pass ? "ok" : "bad");
-  msg.innerHTML = `Point estimate ${(m / n).toFixed(3)}. Certified success ≥ <b>${lo.toFixed(3)}</b> ${lo >= s ? "≥" : "<"} σ = ${s.toFixed(2)}; certified falls ≤ <b>${up.toFixed(3)}</b> ${up <= PHI ? "≤" : ">"} φ = 0.10. <b>${pass ? "This cell passes." : "This cell fails: back to training."}</b>`;
+  msg.innerHTML = `Point estimate ${(m / n).toFixed(3)}. Certified success ≥ <b>${lo.toFixed(3)}</b> ${lo >= s ? "≥" : "<"} σ = ${s.toFixed(2)}; certified falls ≤ <b>${up.toFixed(3)}</b> ${up <= PHI ? "≤" : ">"} φ = 0.10. <b>${pass ? "This cell passes." : "This cell fails: back to training."}</b><br>Corollary 1: failure-free episodes certify σ = ${s.toFixed(2)}, φ = 0.10 from n* = <b>${nstar}</b>. Proposition 5: with n = ${n}, ε<sub>n</sub> = ${eps.toFixed(3)}, so a policy with true success ≥ σ + 2ε<sub>n</sub> = ${Math.min(1, s + 2 * eps).toFixed(3)} is accepted with high probability.`;
 }
 
 /* ---------- ladder ---------- */
@@ -278,7 +284,7 @@ const LADDER = [
   { t: TIERS[1], skills: [["stand", "Stand", 1], ["shuttle", "Shuttle", 1]], text: "Hold still; ride to a ring and back. Trained.", gate: "Staged run: point-estimate pass rates 0.90 (stand) and 0.70 (shuttle)." },
   { t: TIERS[2], skills: [["reach", "Reach", 1], ["sprint", "Sprint", 1], ["turn", "Turn", 1]], text: "Ride to a ring 1.5–2.5 m ahead, sprint up to 5 m, turn to a ring off the heading line. Trained.", gate: "Staged run: point-estimate pass rates 0.70, 0.70, 0.50." },
   { t: TIERS[3], skills: [["polygon", "Polygon", 1], ["maze", "Maze†", 0]], text: "Polygon trained. The maze is used in the navigation benchmark; slalom with friction shifts and chained skills are not trained (†).", gate: "Staged run: point-estimate pass rate 0.40 on the polygon." },
-  { t: TIERS[4], skills: [], text: "Ride-and-reach with arms, stunt maneuvers, push recovery (not trained). The pro posture is tested as a preliminary earned-authority phase (Results 3e).", gate: "—" },
+  { t: TIERS[4], skills: [], text: "Ride-and-reach with arms, stunt maneuvers, push recovery (not trained). The pro posture is tested as a preliminary earned-authority phase (Results 4e).", gate: "—" },
 ];
 function buildLadder() {
   const row = $("#ladderRow");
@@ -325,7 +331,7 @@ const NAV_CI = { FF: { old: [11, 26], nav: [84, 95], tune: [86, 97] }, FS: { old
 const SCENES = ["Maze", "Park path", "Crowd", "Narrow", "Plaza", "All (100)"];
 function drawNav(st) {
   const svg = $("#navChart"); svg.innerHTML = "";
-  const H = 200, y0 = 220, Y = v => y0 - v / 100 * H;
+  const H = 190, y0 = 220, Y = v => y0 - v / 100 * H;
   [0, 25, 50, 75, 100].forEach(v => { el("line", { x1: 40, y1: Y(v), x2: 630, y2: Y(v), stroke: "#eee" }, svg); text(svg, 34, Y(v) + 4, v + "%", { "font-size": 10, "text-anchor": "end", fill: "#888" }); });
   const cols = { old: C.grey, nav: C.accent, tune: C.dark }, keys = ["old", "nav", "tune"];
   SCENES.forEach((s, i) => {
@@ -334,7 +340,8 @@ function drawNav(st) {
       const v = NAV[st][k][i], x = gx + j * 26;
       const r = el("rect", { x, y: Y(v), width: 22, height: Math.max(1, v / 100 * H), fill: cols[k], rx: 2 }, svg);
       const tt = el("title", {}, r); tt.textContent = `${s}: ${v}%`;
-      text(svg, x + 11, Y(v) - 4, v, { "font-size": 10, "text-anchor": "middle", fill: "#444" });
+      const top = i === 5 ? Math.max(v, NAV_CI[st][k][1]) : v;
+      text(svg, x + 11, Y(top) - 4, v, { "font-size": 10, "text-anchor": "middle", fill: "#444" });
     });
     if (i === 5) keys.forEach((k, j) => {
       const [a, b] = NAV_CI[st][k], x = gx + j * 26 + 11;

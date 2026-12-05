@@ -83,14 +83,14 @@
     </div>
     <div class="viz">
       <svg id="blendBars" viewBox="0 0 420 170"></svg>
-      <svg id="rider" viewBox="0 0 260 200"></svg>
+      <svg id="rider" viewBox="0 0 300 232"></svg>
       <div id="shieldMsg" class="msg"></div>
     </div>
   </div>
   <p class="note">Numbers are the forward-stance values from the paper: <span class="m">\beta_v=0.8</span> m/s, <span class="m">k_\ell=0.28</span> rad·s/m, <span class="m">\ell_{\rm eq}=-0.138</span> rad, interval <span class="m">[-0.21,-0.04]</span> rad. The lean shown is the target before the 0.2 s low-pass filter.</p>
 
   <h3>2b. Depth that grows without forgetting</h3>
-  <p>The residual is a stack of <span class="m">D_k</span> blocks <span class="m">h \mapsto h + F(h)</span>, each applying Dense–LayerNorm–Swish four times. At promotion we insert blocks whose last Dense layer is zero, so <span class="m">F\equiv 0</span>: the new network computes exactly the old function (Proposition 2), and the next tier starts feasible. Press <b>Promote</b>: the toy network below really runs in your browser.</p>
+  <p>The residual is a stack of <span class="m">D_k</span> blocks <span class="m">h \mapsto h + F(h)</span>, each applying Dense–LayerNorm–Swish four times. At promotion we insert blocks whose last Dense layer is zero, so <span class="m">F\equiv 0</span>: the new network computes exactly the old function (Proposition 3), and the next tier starts feasible. Press <b>Promote</b>: the toy network below really runs in your browser.</p>
   <div class="widget" id="depth">
     <div class="netrow" id="netRow"></div>
     <div class="depthctl">
@@ -102,23 +102,23 @@
   </div>
 
   <h3>2c. The certified gate</h3>
-  <p>A checkpoint is promoted only if, on fresh episodes in every skill × friction cell, the one-sided Clopper–Pearson lower bound on success clears the tier's threshold <span class="m">\sigma_k</span> and the upper bound on falls stays below <span class="m">\phi_k</span>. Because the tests are made at level <span class="m">\delta'=\delta/(2NK|\mathcal C||\mathcal H|)</span>, every kept checkpoint retains every earlier skill with probability at least <span class="m">1-\delta</span> (Propositions 3–4).</p>
+  <p>A checkpoint is promoted only if, on fresh episodes in every skill × friction cell, the one-sided Clopper–Pearson lower bound on success clears the tier's threshold <span class="m">\sigma_k</span> and the upper bound on falls stays below <span class="m">\phi_k</span>. Because the tests are made at level <span class="m">\delta'=\delta/(2NK|\mathcal C||\mathcal H|)</span>, every kept checkpoint retains every earlier skill with probability at least <span class="m">1-\delta</span> (Propositions 4 and 6).</p>
   <div class="widget" id="gate">
     <div class="controls">
-      <label>Episodes per cell <span class="m">n</span> <output id="oN"></output><input id="gn" type="range" min="10" max="300" step="1" value="100"></label>
-      <label>Successes <span class="m">m</span> <output id="oM"></output><input id="gm" type="range" min="0" max="100" step="1" value="100"></label>
+      <label>Episodes per cell <span class="m">n</span> <output id="oN"></output><input id="gn" type="range" min="10" max="300" step="1" value="106"></label>
+      <label>Successes <span class="m">m</span> <output id="oM"></output><input id="gm" type="range" min="0" max="300" step="1" value="106"></label>
       <label>Falls <span class="m">\ell_f</span> <output id="oF"></output><input id="gf" type="range" min="0" max="100" step="1" value="0"></label>
-      <label>Threshold <span class="m">\sigma_k</span> <output id="oS"></output><input id="gs" type="range" min="0.5" max="0.99" step="0.01" value="0.85"></label>
+      <label>Threshold <span class="m">\sigma_k</span> <output id="oS"></output><input id="gs" type="range" min="0.5" max="0.99" step="0.01" value="0.90"></label>
       <label>Test level <span class="m">\delta'</span>
-        <select id="gd"><option value="1.45e-5" selected>1.45·10⁻⁵ (paper: δ=0.05, K=3, 6 skills, 4 frictions, N=24)</option><option value="0.05">0.05 (a single test)</option><option value="0.001">0.001</option></select></label>
+        <select id="gd"><option value="1.45e-5" selected>1.45·10⁻⁵ (paper setting)</option><option value="0.05">0.05 (a single test)</option><option value="0.001">0.001</option></select></label>
       <div class="presets"><button data-p="100,100,0,0.85">n=100, no failure</button><button data-p="106,106,0,0.90">n=106 certifies σ=0.90</button><button data-p="20,19,0,0.85">20 episodes, 19 successes</button></div>
     </div>
     <div class="viz">
-      <svg id="gateBar" viewBox="0 0 420 120"></svg>
+      <svg id="gateBar" viewBox="0 0 420 122"></svg>
       <div id="gateMsg" class="msg"></div>
     </div>
   </div>
-  <p class="note">The point estimate <span class="m">m/n</span> can look perfect while the certified bound is far lower. With 20 episodes a perfect score certifies little, which is why the paper's selection evaluations are not a certificate.</p>
+  <p class="note">With the paper setting (δ = 0.05, K = 3, 6 skills, 4 friction levels, N = 24 tests), δ′ ≈ 1.45·10⁻⁵. The point estimate <span class="m">m/n</span> can look perfect while the certified bound is far lower. With 20 episodes a perfect score certifies little, which is why the paper's selection evaluations are not a certificate.</p>
 
   <h3>2d. The skill ladder</h3>
   <p>Each tier adds skills; after its gate passes, the residual gets more authority, the prior is faded, and blocks are added. Click a tier.</p>
@@ -128,25 +128,142 @@
   </div>
 </section>
 
+<section id="math" class="block">
+  <h2>3. The math, one step at a time</h2>
+  <p>The method is a chain of statements, each of which answers one question the problem raises. Every step below is in the paper with a full proof; open a proof to read it.</p>
+  <div class="mm">\underbrace{a_0\models\mathcal I_{\rm do}}_{\text{Prop. 2}}\;\to\;\underbrace{\ell\in\mathcal S}_{\text{Prop. 1}}\;\to\;\underbrace{\pi_k^{(0)}\in\Pi_{k-1}}_{\text{Prop. 3}}\;\to\;\underbrace{\theta^{\rm acc}\in\Pi_{k-1}}_{\text{Props. 4, 5}}\;\to\;\underbrace{\pi_k^{\star}\in\Pi_k}_{\text{Prop. 6}}</div>
+
+  <div class="step">
+    <div class="sn">1</div>
+    <div class="sb">
+      <h3>The rider is an MDP the manual knows nothing about</h3>
+      <p>The rider observes <span class="m">z</span> (deck attitude and rates, speed, yaw rate, center-of-mass error, joints, target) and outputs <span class="m">u\in[-1,1]^m</span>. A friction scale <span class="m">\eta\in\mathcal H</span> changes the tire. The closed loop is</p>
+      <div class="mm">\mathcal M_\eta=(\mathcal Z,\mathcal U,P_\eta,r_c,\gamma,T).</div>
+      <p>Nothing below depends on the parameters of <span class="m">P_\eta</span>: the manual names no gain, no timing, and no reward.</p>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="sn">2</div>
+    <div class="sb">
+      <h3>Each instruction gets a formal role, and nothing more</h3>
+      <table class="roles">
+        <tr><td>Skill: “ride to the ring and stop”</td><td><span class="m">\iota_c=(G_c(\xi),F)</span>, a goal and a failure predicate</td></tr>
+        <tr><td>Do: “lean forward to go”</td><td><span class="m">d_i=(x_i,y_i,\varsigma_i)</span>, only the sign <span class="m">\varsigma_i\in\{\pm1\}</span> of an effect</td></tr>
+        <tr><td>Don't: “don't lean past your stance”</td><td>a safe set <span class="m">\mathcal S</span>, enforced by the controller</td></tr>
+        <tr><td>Order: “easy skills first”</td><td>a tier map <span class="m">\kappa:\mathcal C\to\{1,\dots,K\}</span></td></tr>
+      </table>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="sn">3</div>
+    <div class="sb">
+      <h3>Learning a tier is a constrained problem</h3>
+      <p>Success and fall probabilities in each skill × friction cell:</p>
+      <div class="mm">p_{c,\eta}(\pi)=\Pr\big[T_G<\min(T_F,T)\big],\qquad f_{c,\eta}(\pi)=\Pr\big[T_F\le\min(T_G,T)\big].</div>
+      <p>The policies that keep every certificate up to tier <span class="m">j</span>, and the problem of stage <span class="m">k</span>:</p>
+      <div class="mm">\Pi_j=\big\{\pi:\ p_{c,\eta}\ge\sigma_j,\ f_{c,\eta}\le\phi_j\ \ \forall (c,\eta)\in\mathcal C_{\le j}\times\mathcal H\big\},\qquad \max_{\pi\in\Pi_{k-1}}\ \mathbb E_{c\sim\nu_k}\big[J_c(\pi)\big].</div>
+      <p>The constraints are probabilities of events, one per earlier cell, so they can only be checked statistically.</p>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="sn">4</div>
+    <div class="sb">
+      <h3>A blend inside a band, and a shield</h3>
+      <div class="mm">v_{\rm cmd}=s_k\,v_{\rm servo}+\beta_v\,g_k\,u_0,\qquad \ell^{\ast}=\mathrm{Proj}_{[\ell_{\rm lo},\ell_{\rm hi}]}\big(\ell_{\rm eq}+k_\ell(v-v_{\rm cmd})\big),\qquad \ell^{+}=\ell+\alpha(\ell^{\ast}-\ell).</div>
+      <p><b>Proposition 1 (Shield).</b> If the lean starts in <span class="m">[\ell_{\rm lo},\ell_{\rm hi}]</span>, it stays there for every residual sequence, every authority <span class="m">g_k</span>, and every prior weight <span class="m">s_k</span>.</p>
+      <details><summary>Proof</summary><p><span class="m">\ell^{\ast}</span> lies in the interval whatever <span class="m">u,g_k,s_k</span> are, and <span class="m">\ell^{+}</span> is a convex combination of <span class="m">\ell</span> and <span class="m">\ell^\ast</span>. Induction on <span class="m">t</span>.</p></details>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="sn">5</div>
+    <div class="sb">
+      <h3>What “earned authority” means</h3>
+      <p><b>Proposition 2 (The manual survives limited authority).</b> For every residual <span class="m">u</span>, the commanded speed has the sign of the manual's command whenever</p>
+      <div class="mm">\beta_v\,g_k\ <\ s_k\,\lvert v_{\rm servo}\rvert ,</div>
+      <p>and if <span class="m">\beta_v g_k>s_k\lvert v_{\rm servo}\rvert</span> some residual reverses it. Below <span class="m">g_k^\dagger=s_k\lvert v_{\rm servo}\rvert/\beta_v</span> the residual may change <em>how much</em> and <em>when</em> the rider leans (which the manual leaves open) but not <em>which way</em> (which the manual fixes). As <span class="m">g_k</span> rises and <span class="m">s_k</span> falls along the ladder, the set of states where the manual binds shrinks. Near a stop, where <span class="m">v_{\rm servo}\to0</span>, the manual never binds, which is where its timing is least reliable. The blend explorer above shows this live.</p>
+      <details><summary>Proof</summary><p><span class="m">\lvert\beta_v g_k u_0\rvert\le\beta_v g_k<\lvert s_k v_{\rm servo}\rvert</span>, so the sum keeps the sign of <span class="m">s_k v_{\rm servo}</span>. For the converse take <span class="m">u_0=-\mathrm{sign}(v_{\rm servo})</span>.</p></details>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="sn">6</div>
+    <div class="sb">
+      <h3>Every tier starts feasible</h3>
+      <p>The residual is a stack of blocks <span class="m">h\mapsto h+F_j(h)</span>. Blocks inserted at promotion have zero last Dense weights, bias, and LayerNorm shift.</p>
+      <p><b>Proposition 3 (Feasible start).</b> Inserting such blocks into <span class="m">\pi_{k-1}^\star\in\Pi_{k-1}</span> gives <span class="m">\pi_k^{(0)}=\pi_{k-1}^\star</span> exactly, so <span class="m">\pi_k^{(0)}\in\Pi_{k-1}</span>: stage <span class="m">k</span> is feasible at its first iterate.</p>
+      <details><summary>Proof</summary><p>The last pre-activation is zero; LayerNorm maps a constant vector to its shift, zero; <span class="m">\mathrm{Swish}(0)=0</span>. So <span class="m">F_j\equiv0</span>, the network function is unchanged, and with the same band and normalizer the closed loop is the same Markov chain.</p></details>
+      <p>A schedule change alone moves the command by at most <span class="m">\lvert\Delta v_{\rm cmd}\rvert\le\lvert s_k-s_{k-1}\rvert\,\bar v_{\rm servo}+\beta_v\lvert g_k-g_{k-1}\rvert</span>, so it is applied as an ordinary candidate and must pass the test of step 7.</p>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="sn">7</div>
+    <div class="sb">
+      <h3>Keep a checkpoint only if fresh episodes say it is still feasible</h3>
+      <p>On <span class="m">n</span> fresh episodes per old cell with <span class="m">m</span> successes and <span class="m">\ell_f</span> falls, the one-sided Clopper–Pearson bounds are</p>
+      <div class="mm">\underline p=\mathrm B^{-1}_{\delta'}(m,\,n-m+1),\qquad \overline f=\mathrm B^{-1}_{1-\delta'}(\ell_f+1,\,n-\ell_f),</div>
+      <p>and the candidate is accepted iff <span class="m">\min\underline p_{c,\eta}\ge\sigma_{k-1}</span> and <span class="m">\max\overline f_{c,\eta}\le\phi_{k-1}</span>.</p>
+      <p><b>Proposition 4 (Retention).</b> With at most <span class="m">N</span> tests over the ladder and <span class="m">\delta'=\delta/(2NK|\mathcal C||\mathcal H|)</span>, with probability at least <span class="m">1-\delta</span> every accepted checkpoint lies in <span class="m">\Pi_{k-1}</span>, even though candidates are chosen adaptively.</p>
+      <details><summary>Proof</summary><p>Conditioned on the history, the candidate is fixed and the bounds are exact, so each fails with probability at most <span class="m">\delta'</span>; taking expectations removes the conditioning. A union bound over at most <span class="m">2NK|\mathcal C||\mathcal H|</span> bounds gives <span class="m">1-\delta</span>. On that event an accepted candidate has <span class="m">p\ge\underline p\ge\sigma_{k-1}</span> and <span class="m">f\le\overline f\le\phi_{k-1}</span> in every old cell.</p></details>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="sn">8</div>
+    <div class="sb">
+      <h3>What the guarantee costs, and why the filter is not vacuous</h3>
+      <p><b>Corollary 1 (Cost).</b> Failure-free episodes certify <span class="m">(\sigma,\phi)</span> iff</p>
+      <div class="mm">n\ \ge\ n^\ast=\left\lceil\frac{\ln(1/\delta')}{\min\{\ln(1/\sigma),\,-\ln(1-\phi)\}}\right\rceil ,</div>
+      <p>which grows only as <span class="m">\ln(2NK|\mathcal C||\mathcal H|/\delta)</span>. With the paper's numbers, <span class="m">n^\ast=106</span> for <span class="m">\sigma=0.90,\ \phi=0.10</span>.</p>
+      <p><b>Proposition 5 (Power).</b> With <span class="m">\varepsilon_n=\sqrt{\ln(1/\delta')/(2n)}</span>, a candidate with margin <span class="m">p_{c,\eta}\ge\sigma_{k-1}+2\varepsilon_n</span> and <span class="m">f_{c,\eta}\le\phi_{k-1}-2\varepsilon_n</span> in every old cell is accepted with probability at least <span class="m">1-2|\mathcal C_{\lt k}||\mathcal H|\delta'</span>.</p>
+      <details><summary>Proof</summary><p>Hoeffding's inequality shows every <span class="m">x\le\hat p-\varepsilon_n</span> is rejected at level <span class="m">\delta'</span>, so <span class="m">\underline p\ge\hat p-\varepsilon_n</span> (and <span class="m">\overline f\le\hat f+\varepsilon_n</span>). Under the margin, <span class="m">\hat p<\sigma_{k-1}+\varepsilon_n</span> has probability at most <span class="m">e^{-2n\varepsilon_n^2}=\delta'</span>; a union bound over the cells finishes.</p></details>
+      <p>Propositions 4 and 5 bracket the filter: bad policies are kept with probability at most <span class="m">\delta</span>, good ones with margin are rejected with probability at most <span class="m">2|\mathcal C_{\lt k}||\mathcal H|\delta'</span>. The gate calculator above computes <span class="m">n^\ast</span> and <span class="m">\varepsilon_n</span> for your settings.</p>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="sn">9</div>
+    <div class="sb">
+      <h3>Promotion, and nothing lost along the ladder</h3>
+      <p><b>Proposition 6 (Certified gate).</b> Testing the last accepted policy on all of <span class="m">\mathcal C_{\le k}\times\mathcal H</span>, within the same budget, gives with probability at least <span class="m">1-\delta</span>, simultaneously: every accepted checkpoint is in <span class="m">\Pi_{k-1}</span> and every promoted policy is in <span class="m">\Pi_k</span>.</p>
+      <p><b>Corollary 2 (Nested).</b> If <span class="m">\sigma_1\le\dots\le\sigma_K</span> and <span class="m">\phi_1\ge\dots\ge\phi_K</span>, then <span class="m">\Pi_K\subseteq\dots\subseteq\Pi_1</span>, and the final policy meets <span class="m">(\sigma_K,\phi_K)</span> on every skill of every tier at every friction level.</p>
+      <details><summary>Proof</summary><p>A policy in <span class="m">\Pi_j</span> meets <span class="m">(\sigma_j,\phi_j)</span> on <span class="m">\mathcal C_{\le j}\supseteq\mathcal C_{\le j-1}</span>, hence <span class="m">(\sigma_{j-1},\phi_{j-1})</span> there. The gate places <span class="m">\pi_K^\star</span> in <span class="m">\Pi_K</span>.</p></details>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="sn">10</div>
+    <div class="sb">
+      <h3>Why not just a trust region, and why the coach aims at c(1−c)</h3>
+      <p><b>Proposition 7.</b> If the expected KL from the old policy is at most <span class="m">\delta_{\rm KL}</span>, then <span class="m">J_c(\pi')\ge J_c(\pi)-\varepsilon_A\sqrt{2\delta_{\rm KL}}/(1-\gamma)</span>. It bounds return, not the success and fall probabilities that define <span class="m">\Pi_{k-1}</span>, and <span class="m">1/(1-\gamma)</span> makes it loose; so the acceptance test, not the trust region, is the retention mechanism.</p>
+      <p>The coach draws difficulty bins with weight <span class="m">w_b\propto\hat c_b(1-\hat c_b)+\epsilon</span>. For a binary outcome with success rate <span class="m">c</span>, <span class="m">c(1-c)=\mathbb E[(R-c)^2]</span> is the variance that scales the policy-gradient signal about success: bins that are always or never solved teach nothing.</p>
+    </div>
+  </div>
+</section>
+
 <section id="results" class="block">
-  <h2>3. Results</h2>
+  <h2>4. Results</h2>
   <p class="note">All results are single-seed MuJoCo simulation. The reported riding runs are the fixed special case of the method (<span class="m">g_k\equiv1</span>, <span class="m">s_k\equiv1</span>, fixed two-layer network, point-estimate gates); the retention filter and certified gate are specified but were not run.</p>
 
-  <h3 id="videos">3a. The manual alone is not enough; practice is</h3>
+  <h3 id="videos">4a. The manual alone is not enough; practice is</h3>
   <div class="pair">
     <figure><video src="static/videos/prior_fails.mp4" autoplay muted loop playsinline></video><figcaption>Prior alone, forward stance: no turn completed (success 0.00).</figcaption></figure>
     <figure><video src="static/videos/polygon.mp4" autoplay muted loop playsinline></video><figcaption>Residual practice on top of the prior: polygon success 1.00.</figcaption></figure>
   </div>
 
-  <h3>3b. Skills, tier by tier</h3>
+  <h3>4b. Skills, tier by tier</h3>
   <div class="tabs" id="skillTabs"></div>
   <figure class="tabvid"><video id="skillVid" autoplay muted loop playsinline></video><figcaption id="skillCap"></figcaption></figure>
 
-  <h3>3c. Robust across friction</h3>
+  <h3>4c. Robust across friction</h3>
   <img class="figure" src="static/images/friction.png" alt="Success across friction scales">
   <p class="caption">Success on 30 episodes at each friction scale with Wilson 95% intervals. Trained turn success is at least 0.87 and polygon success at least 0.90 in both stances; the forward prior completes no turn and no polygon.</p>
 
-  <h3>3d. From turns to mazes and parks, without retraining</h3>
+  <h3>4d. From turns to mazes and parks, without retraining</h3>
   <p>A navigation layer (A* with clearance cost, a speed profile from curvature and braking lag, a carrot on the path, and a footprint filter) feeds targets to the trained rider. Held-out scenes, 20 episodes each.</p>
   <div class="widget">
     <div class="tabs small" id="navStance"><button data-s="FF" class="on">Forward stance</button><button data-s="FS">Sideways stance</button></div>
@@ -156,7 +273,7 @@
   <div class="tabs" id="navTabs"></div>
   <figure class="tabvid"><video id="navVid" autoplay muted loop playsinline></video><figcaption id="navCap"></figcaption></figure>
 
-  <h3>3e. Riding like a pro: earned posture authority</h3>
+  <h3>4e. Riding like a pro: earned posture authority</h3>
   <p>The pro posture (deep crouch, chest low, arms out) cannot simply be handed to the rider. A <b>forced</b> schedule, kept without a test, destroyed the riding skill. An <b>earned</b> schedule with a two-level acceptance test (at the current level and at the basic crouch) kept the fundamentals and a quarter of the pro crouch. Drag through training:</p>
   <div class="widget" id="posture">
     <svg id="postureChart" viewBox="0 0 640 230"></svg>
@@ -168,7 +285,7 @@
     <figure><video src="static/videos/posture_quarter.mp4" autoplay muted loop playsinline></video><figcaption>Earned schedule: the kept checkpoint rides at a quarter of the pro crouch (9 of 10 polygons, no fall).</figcaption></figure>
   </div>
 
-  <h3>3f. Removing one manual rule at a time</h3>
+  <h3>4f. Removing one manual rule at a time</h3>
   <div class="trio">
     <figure><video src="static/videos/no_lean.mp4" autoplay muted loop playsinline></video><figcaption>No lean synced to the twist: sweep success falls to 0.80.</figcaption></figure>
     <figure><video src="static/videos/stop_then_turn.mp4" autoplay muted loop playsinline></video><figcaption>Forced stop before each heading change: slower (13.5 s).</figcaption></figure>
